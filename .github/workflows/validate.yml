@@ -14,5 +14,7 @@ jobs:
           node-version: 22
       - name: JavaScript syntax check
         run: node --check app.js
+      - name: Run smoke tests
+        run: node tests/smoke.mjs
       - name: Required PWA files
         run: test -s index.html && test -s styles.css && test -s app.js && test -s sw.js && test -s manifest.json
