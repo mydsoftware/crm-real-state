@@ -7,11 +7,9 @@
   <meta name="description" content="CRM حرفه‌ای املاک ۲۴ ملک" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>۲۴ ملک | CRM املاک</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -41,21 +39,14 @@
   </style>
 </head>
 <body class="bg-gray-100 text-gray-800 min-h-screen font-vazir">
-  <div id="app" class="min-h-screen pb-24"></div>
+  <div id="app" class="min-h-screen pb-24"><div class="flex items-center justify-center min-h-screen"><p class="text-gray-400 text-sm">در حال بارگذاری...</p></div></div>
   <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] hidden px-5 py-3 rounded-2xl text-white text-sm font-medium shadow-lg max-w-[90vw]"></div>
-
   <script src="https://unpkg.com/dexie@4.0.11/dist/dexie.min.js"></script>
-  <script src="js/p0.js"></script>
-  <script src="js/p1.js"></script>
-  <script src="js/p2.js"></script>
-  <script src="js/p3.js"></script>
-  <script src="js/p4.js"></script>
-  <script src="js/p5.js"></script>
   <script src="js/runner.js"></script>
   <script>
     if('serviceWorker' in navigator){
       window.addEventListener('load',()=>{
-        navigator.serviceWorker.register('./sw.js').then(r=>console.log('SW ok')).catch(e=>console.warn('SW',e));
+        navigator.serviceWorker.register('./sw.js').catch(console.warn);
       });
     }
   </script>
