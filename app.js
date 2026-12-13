@@ -3,27 +3,26 @@ const DB='crm24melk',VERSION=2,TABLES=['properties','leads','activities','settin
 const $=s=>document.querySelector(s),fmt=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0),today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)},uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const numKeys=['size','rooms','price','deposit','rent','minBudget','maxBudget','minSize','maxSize','floor','floors','year','parking','commission'];
 async function convertImageFile(file){
-const name=file.name||'property-image';
-const type=(file.type||'').toLowerCase();
-let isHeic=/\.(heic|heif)$/i.test(name)||['image/heic','image/heif','image/heic-sequence','image/heif-sequence'].includes(type);
-// Android may hide the extension and MIME type. Read ISO-BMFF brands correctly:
-// bytes 8-11 are the major brand, 12-15 are the minor version, and compatible
-// brands begin at byte 16. Do not treat mif1/msf1 alone as HEIC (AVIF also uses mif1).
+const name=file.name||'';
+const mime=(file.type||'').toLowerCase();
+let isHeic=/\.(heic|heif)$/i.test(name)||['image/heic','image/heif','image/heic-sequence','image/heif-sequence'].includes(mime);
 if(!isHeic){
 try{
 const head=new Uint8Array(await file.slice(0,128).arrayBuffer());
-if(head.length>=16&&String.fromCharCode(...head.slice(4,8))==='ftyp'){
+if(head.length>=12&&String.fromCharCode(...head.slice(4,8))==='ftyp'){
 const brands=[String.fromCharCode(...head.slice(8,12))];
 for(let i=16;i+4<=head.length;i+=4)brands.push(String.fromCharCode(...head.slice(i,i+4)));
-isHeic=brands.some(x=>['heic','heix','hevc','hevx','heim','heis'].includes(x));
+isHeic=brands.some(x=>['heic','heix','hevc','hevx','heim','heis','hevm','hevs'].includes(x));
 }
 }catch(_){}
 }
 if(!isHeic)return file;
-if(typeof window.heic2any!=='function')throw new Error('مبدل HEIC بارگذاری نشده است؛ صفحه را تازه‌سازی کنید.');
-let result=await window.heic2any({blob:file,toType:'image/jpeg',quality:0.9});
+if(typeof window.heic2any!=='function')throw new Error('مبدل HEIC بارگذاری نشده؛ اتصال فایل vendor را بررسی کنید.');
+let result;
+try{result=await window.heic2any({blob:file,toType:'image/jpeg',quality:0.9});}
+catch(error){throw new Error('تبدیل HEIC ناموفق بود: '+(error?.message||'فرمت پشتیبانی نشد'))}
 if(Array.isArray(result))result=result[0];
-if(!(result instanceof Blob)||!result.size)throw new Error('تبدیل HEIC خروجی معتبری نداد.');
+if(!(result instanceof Blob)||!result.size)throw new Error('خروجی JPEG معتبر نیست.');
 const base=name.replace(/\.(heic|heif)$/i,'').replace(/\.[^.]+$/,'')||'property-image';
 return new File([result],base+'.jpg',{type:'image/jpeg',lastModified:Date.now()});
 }
@@ -45,7 +44,7 @@ function matching(l,p){if(l.kind&&p.kind&&l.kind!==p.kind)return 0;if(l.deal&&p.
 const options=(name,value,arr)=>'<label>'+name+'<select name="'+value+'">'+arr.map(o=>'<option value="'+esc(o)+'" '+(o===(arguments[3])?'selected':'')+'>'+esc(o)+'</option>').join('')+'</select></label>';
 function field(label,name,type='text',value='',opts=[]){let v=value??'';return '<label>'+label+(type==='select'?'<select name="'+name+'">'+opts.map(o=>'<option value="'+esc(o)+'" '+(o===v?'selected':'')+'>'+esc(o)+'</option>').join('')+'</select>':type==='textarea'?'<textarea name="'+name+'">'+esc(v)+'</textarea>':'<input name="'+name+'" type="'+type+'" value="'+esc(v)+'">')+'</label>'}
 function check(label,name,v){return '<label class="check"><input type="checkbox" name="'+name+'" '+(v?'checked':'')+'> '+label+'</label>'}
-async function form(kind,v={}){editing={kind,id:v.id};let body='',title=v.id?'ویرایش اطلاعات':'ثبت مورد جدید';if(kind==='property'){body=field('عنوان فایل','title','text',v.title)+ '<div class="grid">'+field('نوع معامله','deal','select',v.deal||'فروش',['فروش','اجاره','رهن و اجاره','سرمایه‌گذاری'])+field('نوع ملک','kind','select',v.kind||'آپارتمان',['آپارتمان','خانه','زمین','مغازه','اداری','تجاری','ویلا'])+field('منطقه و محله','area','text',v.area)+field('آدرس دقیق','address','text',v.address)+field('متراژ زمین/بنا','size','number',v.size)+field('تعداد خواب','rooms','number',v.rooms)+field('قیمت کل','price','number',v.price)+field('مبلغ رهن','deposit','number',v.deposit)+field('اجاره ماهانه','rent','number',v.rent)+field('طبقه','floor','number',v.floor)+field('تعداد طبقات','floors','number',v.floors)+field('سال ساخت','year','number',v.year)+field('تعداد پارکینگ','parking','number',v.parking)+field('نام مالک','owner','text',v.owner)+field('شماره مالک','ownerPhone','tel',v.ownerPhone)+field('منبع فایل','source','text',v.source)+field('کمیسیون (تومان)','commission','number',v.commission)+field('وضعیت','status','select',v.status||'فعال',['فعال','در حال مذاکره','فروخته‌شده','اجاره‌داده‌شده','منقضی','غیرفعال'])+'</div><div class="checks">'+check('پارکینگ دارد','parkingFlag',v.parkingFlag)+check('آسانسور دارد','elevator',v.elevator)+check('انباری دارد','storage',v.storage)+check('بازسازی شده','renovated',v.renovated)+check('بالکن','balcony',v.balcony)+'</div>'+field('امکانات (با ویرگول جدا کنید)','features','text',(v.features||[]).join('،'))+field('افزودن تصاویر ملک (بدون محدودیت تعداد)','images','file', '',[]).replace('type="file"','type="file" accept="image/*" multiple')+'<div class="image-preview" id="image-preview"></div><small class="muted">اولین تصویر، عکس اصلی فایل است. عکس‌های قبلی حفظ می‌شوند و تصاویر جدید به انتهای مجموعه اضافه خواهند شد.</small>'+field('توضیحات','note','textarea',v.note)}
+async function form(kind,v={}){editing={kind,id:v.id};let body='',title=v.id?'ویرایش اطلاعات':'ثبت مورد جدید';if(kind==='property'){body=field('عنوان فایل','title','text',v.title)+ '<div class="grid">'+field('نوع معامله','deal','select',v.deal||'فروش',['فروش','اجاره','رهن و اجاره','سرمایه‌گذاری'])+field('نوع ملک','kind','select',v.kind||'آپارتمان',['آپارتمان','خانه','زمین','مغازه','اداری','تجاری','ویلا'])+field('منطقه و محله','area','text',v.area)+field('آدرس دقیق','address','text',v.address)+field('متراژ زمین/بنا','size','number',v.size)+field('تعداد خواب','rooms','number',v.rooms)+field('قیمت کل','price','number',v.price)+field('مبلغ رهن','deposit','number',v.deposit)+field('اجاره ماهانه','rent','number',v.rent)+field('طبقه','floor','number',v.floor)+field('تعداد طبقات','floors','number',v.floors)+field('سال ساخت','year','number',v.year)+field('تعداد پارکینگ','parking','number',v.parking)+field('نام مالک','owner','text',v.owner)+field('شماره مالک','ownerPhone','tel',v.ownerPhone)+field('منبع فایل','source','text',v.source)+field('کمیسیون (تومان)','commission','number',v.commission)+field('وضعیت','status','select',v.status||'فعال',['فعال','در حال مذاکره','فروخته‌شده','اجاره‌داده‌شده','منقضی','غیرفعال'])+'</div><div class="checks">'+check('پارکینگ دارد','parkingFlag',v.parkingFlag)+check('آسانسور دارد','elevator',v.elevator)+check('انباری دارد','storage',v.storage)+check('بازسازی شده','renovated',v.renovated)+check('بالکن','balcony',v.balcony)+'</div>'+field('امکانات (با ویرگول جدا کنید)','features','text',(v.features||[]).join('،'))+field('افزودن تصاویر ملک (بدون محدودیت تعداد)','images','file', '',[]).replace('type="file"','type="file" accept="image/*,.heic,.heif" multiple')+'<div class="image-preview" id="image-preview"></div><small class="muted">اولین تصویر، عکس اصلی فایل است. عکس‌های قبلی حفظ می‌شوند و تصاویر جدید به انتهای مجموعه اضافه خواهند شد.</small>'+field('توضیحات','note','textarea',v.note)}
 if(kind==='lead')body=field('نام و نام خانوادگی','name','text',v.name)+'<div class="grid">'+field('شماره تماس','phone','tel',v.phone)+field('نوع مشتری','customerType','select',v.customerType||'خریدار',['خریدار','مستأجر','سرمایه‌گذار','متقاضی تجاری'])+field('نوع معامله','deal','select',v.deal||'فروش',['فروش','اجاره','رهن و اجاره','سرمایه‌گذاری'])+field('نوع ملک','kind','select',v.kind||'آپارتمان',['آپارتمان','خانه','زمین','مغازه','اداری','تجاری','ویلا'])+field('مناطق موردنظر','area','text',v.area)+field('حداقل بودجه','minBudget','number',v.minBudget)+field('حداکثر بودجه','maxBudget','number',v.maxBudget)+field('حداقل متراژ','minSize','number',v.minSize)+field('حداکثر متراژ','maxSize','number',v.maxSize)+field('تعداد خواب','rooms','number',v.rooms)+field('فوریت','urgency','select',v.urgency||'عادی',['فوری','بالا','عادی'])+'</div>'+field('امکانات ضروری (با ویرگول)','features','text',(v.features||[]).join('،'))+field('توضیحات','note','textarea',v.note);
 if(kind==='activity')body=field('عنوان پیگیری','title','text',v.title||'تماس با مشتری')+'<div class="grid">'+field('نوع فعالیت','type','select',v.type||'تماس',['تماس','پیام','بازدید','مذاکره','جلسه','سایر'])+field('نام شخص','person','text',v.person)+field('تاریخ پیگیری','due','date',v.due||today())+field('ارتباط با','relation','select',v.relation||'خواهان',['خواهان','فایل','عمومی'])+field('شماره تماس','phone','tel',v.phone)+'</div>'+field('یادداشت','note','textarea',v.note);
 $('#modal-root').innerHTML='<div class="overlay"><form class="modal" id="record-form"><div class="modal-head"><h2>'+title+'</h2><button type="button" data-close>×</button></div>'+body+'<button class="primary wide" type="submit">ذخیره اطلاعات</button></form></div>';
@@ -66,13 +65,20 @@ imageInput.addEventListener('change',async()=>{
 const files=[...imageInput.files];
 if(!files.length)return;
 notify('در حال آماده‌سازی '+fmt(files.length)+' تصویر...');
+let added=0,failed=[];
+for(const file of files){
 try{
-const converted=await Promise.all(files.map(convertImageFile));
-imageDraft.added.push(...converted);
+const converted=await convertImageFile(file);
+if(!converted.type.startsWith('image/'))throw new Error('فایل تصویری معتبر نیست');
+imageDraft.added.push(converted);
+added++;
 drawImageDraft();
+}catch(error){failed.push((file.name||'تصویر')+': '+error.message)}
+}
 imageInput.value='';
-notify(fmt(converted.length)+' تصویر اضافه شد.');
-}catch(error){notify('تبدیل عکس ناموفق بود: '+error.message)}
+drawImageDraft();
+if(failed.length)notify(fmt(added)+' تصویر آماده شد؛ '+fmt(failed.length)+' تصویر ناموفق بود. '+failed[0]);
+else notify(fmt(added)+' تصویر اضافه شد.');
 });
 }
 fm.onsubmit=async e=>{e.preventDefault();let fd=new FormData(fm),d=Object.fromEntries(fd);numKeys.forEach(k=>{if(k in d)d[k]=d[k]===''?null:Number(d[k])});if(kind==='property'){d.parkingFlag=fd.has('parkingFlag');d.elevator=fd.has('elevator');d.storage=fd.has('storage');d.renovated=fd.has('renovated');d.balcony=fd.has('balcony');d.features=(d.features||'').split(/[،,]/).map(x=>x.trim()).filter(Boolean);d.images=[...(imageDraft?.existing||[])];for(const file of (imageDraft?.added||[])){const data=await new Promise((ok,no)=>{let r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error||new Error('خواندن تصویر ناموفق بود'));r.readAsDataURL(file)});d.images.push(data)}}if(kind==='lead')d.features=(d.features||'').split(/[،,]/).map(x=>x.trim()).filter(Boolean);d.id=v.id||uid();d.createdAt=v.createdAt||today();d.updatedAt=today();if(kind==='activity')d.done=!!v.done;await save(kind==='property'?'properties':kind==='lead'?'leads':'activities',d);$('#modal-root').innerHTML='';notify('اطلاعات ذخیره شد');render()}}
