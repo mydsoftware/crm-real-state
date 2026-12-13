@@ -4,12 +4,29 @@ const $=s=>document.querySelector(s),fmt=n=>new Intl.NumberFormat('fa-IR').forma
 const numKeys=['size','rooms','price','deposit','rent','minBudget','maxBudget','minSize','maxSize','floor','floors','year','parking','commission'];
 async function convertImageFile(file){
 const name=file.name||'';
-const isHeic=/\.(heic|heif)$/i.test(name)||['image/heic','image/heif','image/heic-sequence','image/heif-sequence'].includes((file.type||'').toLowerCase());
+let isHeic=/\.(heic|heif)$/i.test(name)||['image/heic','image/heif','image/heic-sequence','image/heif-sequence'].includes((file.type||'').toLowerCase());
+// Android photo pickers sometimes omit the HEIC extension and report application/octet-stream.
+// Inspect the ISO-BMFF ftyp box so those files are still detected reliably.
+if(!isHeic){
+try{
+const head=new Uint8Array(await file.slice(0,64).arrayBuffer());
+if(head.length>=12){
+const boxType=String.fromCharCode(...head.slice(4,8));
+if(boxType==='ftyp'){
+const brands=[];
+for(let i=8;i+4<=Math.min(head.length,64);i+=4)brands.push(String.fromCharCode(...head.slice(i,i+4)));
+isHeic=brands.some(x=>['heic','heix','hevc','hevx','heim','heis','mif1','msf1'].includes(x));
+}
+}
+}catch(_){}
+}
 if(!isHeic)return file;
-if(typeof window.heic2any!=='function')throw new Error('مبدل HEIC بارگذاری نشده است؛ اتصال اینترنت را بررسی و صفحه را تازه‌سازی کنید.');
+if(typeof window.heic2any!=='function')throw new Error('مبدل HEIC بارگذاری نشده است؛ صفحه را یک‌بار تازه‌سازی کنید.');
 let result=await window.heic2any({blob:file,toType:'image/jpeg',quality:0.88});
 if(Array.isArray(result))result=result[0];
-return new File([result],name.replace(/\.(heic|heif)$/i,'.jpg'),{type:'image/jpeg',lastModified:Date.now()});
+if(!(result instanceof Blob)||!result.size)throw new Error('فایل JPEG تبدیل‌شده خالی است.');
+const base=name.replace(/\.(heic|heif)$/i,'').replace(/\.[^.]+$/,'')||'property-image';
+return new File([result],base+'.jpg',{type:'image/jpeg',lastModified:Date.now()});
 }
 function openDB(){return new Promise((ok,no)=>{let r=indexedDB.open(DB,VERSION);r.onupgradeneeded=()=>{let d=r.result;TABLES.forEach(t=>{if(!d.objectStoreNames.contains(t))d.createObjectStore(t,{keyPath:'id'})})};r.onsuccess=()=>{db=r.result;ok()};r.onerror=()=>no(r.error)})}
 function all(t){return new Promise((ok,no)=>{let r=db.transaction(t).objectStore(t).getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
