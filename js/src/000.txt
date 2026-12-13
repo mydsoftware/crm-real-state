@@ -1,0 +1,44 @@
+// CRM 24Melk - Vanilla JS (no React/Babel)
+(function () {
+  'use strict';
+
+  // ========== DB ==========
+  const db = new Dexie('CRM24Melk');
+  db.version(1).stores({
+    properties: '++id, code, title, dealType, propertyType, city, district, status, ownerName, ownerPhone, createdAt, lastFollowUp, priceTotal, area, rooms',
+    clients: '++id, fullName, phone, clientType, dealType, status, createdAt, lastContact, urgency',
+    activities: '++id, type, propertyId, clientId, date, result, notes, createdAt',
+    settings: 'key, value'
+  });
+
+  const DEAL = { sale: 'فروش', rent: 'اجاره', mortgage: 'رهن و اجاره', investment: 'سرمایه‌گذاری' };
+  const PTYPE = { apartment: 'آپارتمان', house: 'خانه / ویلا', land: 'زمین', shop: 'مغازه', commercial: 'تجاری / اداری', office: 'دفتر کار' };
+  const PSTAT = { active: 'فعال', negotiating: 'در حال مذاکره', sold: 'فروخته‌شده', rented: 'اجاره‌داده‌شده', expired: 'منقضی', inactive: 'غیرفعال' };
+  const CTYPE = { buyer: 'خریدار', tenant: 'مستأجر', investor: 'سرمایه‌گذار', commercial: 'متقاضی تجاری' };
+  const CSTAT = { active: 'فعال', negotiating: 'در حال مذاکره', done: 'انجام‌شده', inactive: 'غیرفعال' };
+  const ATYPE = { call_in: 'تماس ورودی', call_out: 'تماس خروجی', visit: 'بازدید ملک', negotiation: 'مذاکره', offer: 'پیشنهاد قیمت', followup: 'پیگیری', note: 'یادداشت' };
+  const URG = { low: 'کم', medium: 'متوسط', high: 'فوری' };
+
+  function fp(n) {
+    if (n == null || n === '') return '—';
+    return new Intl.NumberFormat('fa-IR').format(Number(n)) + ' تومان';
+  }
+  function fd(d) {
+    if (!d) return '—';
+    return new Intl.DateTimeFormat('fa-IR', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(d));
+  }
+  function fdt(d) {
+    if (!d) return '—';
+    return new Intl.DateTimeFormat('fa-IR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(d));
+  }
+  function code(p) { return (p || 'P') + '-' + Date.now().toString(36).toUpperCase().slice(-5); }
+  function toast(msg, type) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'fixed top-4 left-1/2 -translate-x-1/2 z-[100] px-5 py-3 rounded-2xl text-white text-sm font-medium shadow-lg max-w-[90vw] ' +
+      (type === 'error' ? 'bg-red-600' : 'bg-primary-600');
+    el.classList.remove('hidden');
+    setTimeout(() => el.classList.add('hidden'), 2500);
+  }
+  function copy(t) {
+    navigator.clipboard.writeText(t).then(() => toast
