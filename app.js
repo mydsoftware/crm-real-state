@@ -3,28 +3,27 @@ const DB='crm24melk',VERSION=2,TABLES=['properties','leads','activities','settin
 const $=s=>document.querySelector(s),fmt=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0),today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)},uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const numKeys=['size','rooms','price','deposit','rent','minBudget','maxBudget','minSize','maxSize','floor','floors','year','parking','commission'];
 async function convertImageFile(file){
-const name=file.name||'';
-let isHeic=/\.(heic|heif)$/i.test(name)||['image/heic','image/heif','image/heic-sequence','image/heif-sequence'].includes((file.type||'').toLowerCase());
-// Android photo pickers sometimes omit the HEIC extension and report application/octet-stream.
-// Inspect the ISO-BMFF ftyp box so those files are still detected reliably.
+const name=file.name||'property-image';
+const type=(file.type||'').toLowerCase();
+let isHeic=/\.(heic|heif)$/i.test(name)||['image/heic','image/heif','image/heic-sequence','image/heif-sequence'].includes(type);
+// Android may hide the extension and MIME type. Read ISO-BMFF brands correctly:
+// bytes 8-11 are the major brand, 12-15 are the minor version, and compatible
+// brands begin at byte 16. Do not treat mif1/msf1 alone as HEIC (AVIF also uses mif1).
 if(!isHeic){
 try{
-const head=new Uint8Array(await file.slice(0,64).arrayBuffer());
-if(head.length>=12){
-const boxType=String.fromCharCode(...head.slice(4,8));
-if(boxType==='ftyp'){
-const brands=[];
-for(let i=8;i+4<=Math.min(head.length,64);i+=4)brands.push(String.fromCharCode(...head.slice(i,i+4)));
-isHeic=brands.some(x=>['heic','heix','hevc','hevx','heim','heis','mif1','msf1'].includes(x));
-}
+const head=new Uint8Array(await file.slice(0,128).arrayBuffer());
+if(head.length>=16&&String.fromCharCode(...head.slice(4,8))==='ftyp'){
+const brands=[String.fromCharCode(...head.slice(8,12))];
+for(let i=16;i+4<=head.length;i+=4)brands.push(String.fromCharCode(...head.slice(i,i+4)));
+isHeic=brands.some(x=>['heic','heix','hevc','hevx','heim','heis'].includes(x));
 }
 }catch(_){}
 }
 if(!isHeic)return file;
-if(typeof window.heic2any!=='function')throw new Error('مبدل HEIC بارگذاری نشده است؛ صفحه را یک‌بار تازه‌سازی کنید.');
-let result=await window.heic2any({blob:file,toType:'image/jpeg',quality:0.88});
+if(typeof window.heic2any!=='function')throw new Error('مبدل HEIC بارگذاری نشده است؛ صفحه را تازه‌سازی کنید.');
+let result=await window.heic2any({blob:file,toType:'image/jpeg',quality:0.9});
 if(Array.isArray(result))result=result[0];
-if(!(result instanceof Blob)||!result.size)throw new Error('فایل JPEG تبدیل‌شده خالی است.');
+if(!(result instanceof Blob)||!result.size)throw new Error('تبدیل HEIC خروجی معتبری نداد.');
 const base=name.replace(/\.(heic|heif)$/i,'').replace(/\.[^.]+$/,'')||'property-image';
 return new File([result],base+'.jpg',{type:'image/jpeg',lastModified:Date.now()});
 }
