@@ -5,6 +5,8 @@ const app=readFileSync('app.js','utf8');
 for (const token of ['indexedDB.open','function matching','async function backup','async function restore','function listProperties','function listLeads','function exportLeads','function csvReport','parkingFlag','elevator','renovated','FileReader','data-share','data-done']) assert.ok(app.includes(token), `missing feature marker: ${token}`);
 assert.ok(app.includes("l.kind!==p.kind"),'property kind mismatch must reject');
 assert.ok(app.includes("l.deal!==p.deal"),'deal mismatch must reject');
+assert.ok(app.includes("i=16;i+4<=head.length;i+=4"),'HEIC compatible-brand parsing must skip the minor-version field');
+assert.ok(!app.includes("'mif1','msf1'"),'AVIF brands must not be misclassified as HEIC');
 const html=readFileSync('index.html','utf8');
 assert.ok(html.includes('dir="rtl"'));
 assert.ok(html.includes('manifest.json'));
