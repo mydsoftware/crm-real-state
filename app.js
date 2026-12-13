@@ -12,7 +12,7 @@ const head=new Uint8Array(await file.slice(0,128).arrayBuffer());
 if(head.length>=12&&String.fromCharCode(...head.slice(4,8))==='ftyp'){
 const brands=[String.fromCharCode(...head.slice(8,12))];
 for(let i=16;i+4<=head.length;i+=4)brands.push(String.fromCharCode(...head.slice(i,i+4)));
-isHeic=brands.some(x=>['heic','heix','hevc','hevx','heim','heis','hevm','hevs','mif1','msf1'].includes(x));
+isHeic=brands.some(x=>['heic','heix','hevc','hevx','heim','heis','hevm','hevs'].includes(x));
 }
 }catch(_){}
 }
