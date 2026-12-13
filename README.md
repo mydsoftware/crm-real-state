@@ -2,6 +2,8 @@
 
 CRM تخصصی املاک برای مدیریت فایل‌های ملکی، مالکان، خریداران، مستأجران و سرمایه‌گذاران.
 
+> **توجه:** فایل اصلی `js/app-vanilla.js` به‌خاطر حجم بالا باید از زیپ پروژه جایگزین شود (دستورالعمل پایین).
+
 ## ویژگی‌ها
 
 - مدیریت کامل فایل‌های ملکی (فروش، اجاره، رهن، سرمایه‌گذاری)
@@ -16,48 +18,50 @@ CRM تخصصی املاک برای مدیریت فایل‌های ملکی، م�
 - PWA قابل نصب روی اندروید و دسکتاپ
 - رابط فارسی RTL و Mobile First
 
-## اجرا
+## تکمیل فایل اصلی (مهم)
 
-### روش ساده (توصیه)
+1. فایل `crm-24melk-pwa.zip` را باز کنید.
+2. فایل `js/app-vanilla.js` داخل زیپ را کپی کنید.
+3. در گیت‌هاب روی مسیر `js/app-vanilla.js` بروید → Edit (مداد) یا Upload files.
+4. محتویات را جایگزین و Commit کنید.
+
+یا از طریق ترمینال:
 
 ```bash
-# کلون کنید
 git clone https://github.com/mydsoftware/crm-real-state.git
 cd crm-real-state
-
-# با یک سرور محلی اجرا کنید
-python -m http.server 8080
-# یا
-npx serve .
+# فایل app-vanilla.js کامل را از زیپ کپی کنید روی js/app-vanilla.js
+git add js/app-vanilla.js
+git commit -m "Add full app-vanilla.js"
+git push
 ```
 
-سپس در مرورگر باز کنید: `http://localhost:8080`
+## اجرا
 
-### نصب به‌عنوان اپ (PWA)
+```bash
+git clone https://github.com/mydsoftware/crm-real-state.git
+cd crm-real-state
+python -m http.server 8080
+# سپس http://localhost:8080
+```
 
-1. پروژه را روی یک هاست HTTPS یا localhost سرو کنید.
-2. در Chrome منو → **Install app** / **Add to Home screen**.
+### نصب PWA
 
-> باز کردن مستقیم `index.html` از فایل سیستم (file://) ممکن است به خاطر محدودیت مرورگر کامل کار نکند. حتماً از سرور محلی استفاده کنید.
+پروژه را روی HTTPS یا localhost سرو کنید، سپس در Chrome → Install app.
 
 ## ساختار
 
 ```
-├── index.html          # صفحه اصلی
-├── js/app-vanilla.js   # منطق برنامه + دیتابیس + موتور تطبیق
-├── sw.js               # Service Worker
-├── manifest.json       # PWA Manifest
-├── icons/              # آیکون‌های اپ
-└── راهنما.md           # راهنمای فارسی
+├── index.html
+├── js/app-vanilla.js   # منطق کامل (باید از زیپ جایگزین شود)
+├── sw.js
+├── manifest.json
+├── icons/
+└── راهنما.md
 ```
 
 ## تکنولوژی
 
-- Vanilla JavaScript (بدون فریم‌ورک)
-- Dexie.js (IndexedDB)
-- Tailwind CSS (CDN)
-- PWA (Service Worker + Manifest)
+Vanilla JS + Dexie.js + Tailwind CSS (CDN) + PWA
 
-## مجوز
-
-استفاده شخصی.
+نسخه ۱.۰ — استفاده شخصی
