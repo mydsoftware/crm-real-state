@@ -2,6 +2,15 @@
 const DB='crm24melk',VERSION=2,TABLES=['properties','leads','activities','settings'];let db,page='home',query='',filter='همه',editing=null;
 const $=s=>document.querySelector(s),fmt=n=>new Intl.NumberFormat('fa-IR').format(Number(n)||0),today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)},uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const numKeys=['size','rooms','price','deposit','rent','minBudget','maxBudget','minSize','maxSize','floor','floors','year','parking','commission'];
+async function convertImageFile(file){
+const name=file.name||'';
+const isHeic=/\.(heic|heif)$/i.test(name)||['image/heic','image/heif','image/heic-sequence','image/heif-sequence'].includes((file.type||'').toLowerCase());
+if(!isHeic)return file;
+if(typeof window.heic2any!=='function')throw new Error('مبدل HEIC بارگذاری نشده است؛ اتصال اینترنت را بررسی و صفحه را تازه‌سازی کنید.');
+let result=await window.heic2any({blob:file,toType:'image/jpeg',quality:0.88});
+if(Array.isArray(result))result=result[0];
+return new File([result],name.replace(/\.(heic|heif)$/i,'.jpg'),{type:'image/jpeg',lastModified:Date.now()});
+}
 function openDB(){return new Promise((ok,no)=>{let r=indexedDB.open(DB,VERSION);r.onupgradeneeded=()=>{let d=r.result;TABLES.forEach(t=>{if(!d.objectStoreNames.contains(t))d.createObjectStore(t,{keyPath:'id'})})};r.onsuccess=()=>{db=r.result;ok()};r.onerror=()=>no(r.error)})}
 function all(t){return new Promise((ok,no)=>{let r=db.transaction(t).objectStore(t).getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 function save(t,v){return new Promise((ok,no)=>{let r=db.transaction(t,'readwrite').objectStore(t).put(v);r.onsuccess=()=>ok(v);r.onerror=()=>no(r.error)})}
@@ -29,21 +38,30 @@ if(kind==='property'){
 const imageInput=fm.querySelector('[name=images]');
 const preview=fm.querySelector('.image-preview');
 let previewUrls=[];
-imageInput.addEventListener('change',()=>{
+imageInput.addEventListener('change',async()=>{
 previewUrls.forEach(url=>URL.revokeObjectURL(url));
 previewUrls=[];
 const files=[...imageInput.files];
 if(files.length>5)notify('حداکثر ۵ تصویر قابل انتخاب است؛ فقط ۵ تصویر اول استفاده می‌شود.');
 const selected=files.slice(0,5);
 const existing=files.length?[]:(v.images||[]).map((src,i)=>'<img src="'+src+'" alt="تصویر '+(i+1)+'">');
-const fresh=selected.map((file,i)=>{
+preview.innerHTML=existing.join('');
+if(!selected.length)return;
+preview.innerHTML='<span class="muted">در حال آماده‌سازی تصاویر...</span>';
+try{
+const converted=await Promise.all(selected.map(convertImageFile));
+const fresh=converted.map((file,i)=>{
 const url=URL.createObjectURL(file);previewUrls.push(url);
 return '<img src="'+url+'" alt="پیش‌نمایش تصویر '+(i+1)+'">';
 });
-preview.innerHTML=existing.concat(fresh).join('');
+preview.innerHTML=fresh.join('');
+}catch(error){
+preview.innerHTML=existing.join('');
+notify('تبدیل عکس ناموفق بود: '+error.message);
+}
 });
 }
-fm.onsubmit=async e=>{e.preventDefault();let fd=new FormData(fm),d=Object.fromEntries(fd);numKeys.forEach(k=>{if(k in d)d[k]=d[k]===''?null:Number(d[k])});if(kind==='property'){d.parkingFlag=fd.has('parkingFlag');d.elevator=fd.has('elevator');d.storage=fd.has('storage');d.renovated=fd.has('renovated');d.balcony=fd.has('balcony');d.features=(d.features||'').split(/[،,]/).map(x=>x.trim()).filter(Boolean);d.images=v.images||[];let files=[...fm.querySelector('[name=images]').files].slice(0,5);if(files.length)d.images=await Promise.all(files.map(file=>new Promise((ok,no)=>{let r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)})))}if(kind==='lead')d.features=(d.features||'').split(/[،,]/).map(x=>x.trim()).filter(Boolean);d.id=v.id||uid();d.createdAt=v.createdAt||today();d.updatedAt=today();if(kind==='activity')d.done=!!v.done;await save(kind==='property'?'properties':kind==='lead'?'leads':'activities',d);$('#modal-root').innerHTML='';notify('اطلاعات ذخیره شد');render()}}
+fm.onsubmit=async e=>{e.preventDefault();let fd=new FormData(fm),d=Object.fromEntries(fd);numKeys.forEach(k=>{if(k in d)d[k]=d[k]===''?null:Number(d[k])});if(kind==='property'){d.parkingFlag=fd.has('parkingFlag');d.elevator=fd.has('elevator');d.storage=fd.has('storage');d.renovated=fd.has('renovated');d.balcony=fd.has('balcony');d.features=(d.features||'').split(/[،,]/).map(x=>x.trim()).filter(Boolean);d.images=v.images||[];let files=[...fm.querySelector('[name=images]').files].slice(0,5);if(files.length)d.images=await Promise.all(files.map(async original=>{let file=await convertImageFile(original);return new Promise((ok,no)=>{let r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error||new Error('خواندن تصویر ناموفق بود'));r.readAsDataURL(file)})}))}if(kind==='lead')d.features=(d.features||'').split(/[،,]/).map(x=>x.trim()).filter(Boolean);d.id=v.id||uid();d.createdAt=v.createdAt||today();d.updatedAt=today();if(kind==='activity')d.done=!!v.done;await save(kind==='property'?'properties':kind==='lead'?'leads':'activities',d);$('#modal-root').innerHTML='';notify('اطلاعات ذخیره شد');render()}}
 async function backup(){let data={schema:VERSION,createdAt:new Date().toISOString()};for(let t of TABLES)data[t]=await all(t);dl(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'24melk-backup-'+today()+'.json')}
 async function exportCSV(){let a=await all('properties'),keys=['title','deal','kind','area','address','size','rooms','price','deposit','rent','owner','ownerPhone','source','commission','status','note'],lines=[keys.join(','),...a.map(p=>keys.map(k=>'"'+String(p[k]??'').replace(/"/g,'""')+'"').join(','))];dl(new Blob(['\uFEFF'+lines.join('\n')],{type:'text/csv;charset=utf-8'}),'24melk-properties.csv')}
 async function exportLeads(){let a=await all('leads'),keys=['name','phone','customerType','deal','kind','area','minBudget','maxBudget','minSize','maxSize','rooms','urgency','note'],lines=[keys.join(','),...a.map(p=>keys.map(k=>'"'+String(p[k]??'').replace(/"/g,'""')+'"').join(','))];dl(new Blob(['\uFEFF'+lines.join('\n')],{type:'text/csv;charset=utf-8'}),'24melk-leads.csv')}
