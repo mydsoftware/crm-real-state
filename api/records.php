@@ -7,12 +7,21 @@ try {
     if ($method === 'GET') {
         $type = (string)($_GET['type'] ?? '');
         if (!valid_type($type)) respond(['success'=>false,'error'=>'نوع اطلاعات نامعتبر است.'], 422);
-        $stmt = db()->prepare('SELECT payload FROM crm_records WHERE record_type=? ORDER BY updated_at ASC');
+        $stmt = db()->prepare('SELECT payload,created_by FROM crm_records WHERE record_type=? ORDER BY updated_at ASC');
         $stmt->execute([$type]);
         $rows = [];
         while ($row = $stmt->fetch()) {
             $decoded = json_decode($row['payload'], true);
-            if (is_array($decoded)) $rows[] = $decoded;
+            if (is_array($decoded)) {
+                $ownerId = (int)($row['created_by'] ?? 0);
+                if (($_SESSION['user']['role'] ?? '') !== 'admin' && $ownerId !== (int)$_SESSION['user']['id']) {
+                    if ($type === 'properties') { unset($decoded['owner'],$decoded['ownerPhone'],$decoded['address']); }
+                    if ($type === 'leads') unset($decoded['phone']);
+                    if ($type === 'activities') unset($decoded['phone']);
+                    $decoded['contactRestricted'] = true;
+                }
+                $rows[] = $decoded;
+            }
         }
         respond(['success'=>true,'records'=>$rows]);
     }
@@ -21,6 +30,18 @@ try {
         $type = (string)($input['type'] ?? '');
         $record = $input['record'] ?? null;
         if (!valid_type($type) || !is_array($record) || empty($record['id'])) respond(['success'=>false,'error'=>'اطلاعات ارسالی معتبر نیست.'], 422);
+        $existingStmt = db()->prepare('SELECT payload,created_by FROM crm_records WHERE record_type=? AND record_id=? LIMIT 1');
+        $existingStmt->execute([$type,(string)$record['id']]);
+        $existing = $existingStmt->fetch();
+        if ($existing && ($_SESSION['user']['role'] ?? '') !== 'admin' && (int)$existing['created_by'] !== (int)$_SESSION['user']['id']) {
+            $private = json_decode($existing['payload'], true) ?: [];
+            $privateFields = $type === 'properties' ? ['owner','ownerPhone','address'] : (($type === 'leads' || $type === 'activities') ? ['phone'] : []);
+            foreach ($privateFields as $field) {
+                if (array_key_exists($field,$private)) $record[$field] = $private[$field];
+                else unset($record[$field]);
+            }
+        }
+        unset($record['contactRestricted']);
         $json = json_encode($record, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if ($json === false || strlen($json) > 2000000) respond(['success'=>false,'error'=>'حجم اطلاعات رکورد بیش از حد مجاز است.'], 413);
         $stmt = db()->prepare('INSERT INTO crm_records (record_type,record_id,payload,created_by) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload), updated_at=CURRENT_TIMESTAMP');
