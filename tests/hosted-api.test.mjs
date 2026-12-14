@@ -25,3 +25,6 @@ console.log('Hosted CRM security and migration checks passed');
 assert.ok(app.includes('imageSrc(p.images[0],true)'),'property cards should use the lightweight thumbnail');
 assert.ok(app.includes('setInterval(') && app.includes('},20000)'),'shared data should refresh periodically');
 assert.ok(app.includes('esc(item.src)'),'image preview URLs must be escaped');
+
+assert.ok(records.includes('contactRestricted') && records.includes('privateFields'),'private contacts must be redacted and preserved on edits');
+assert.ok(app.includes('p.contactRestricted') && app.includes('l.contactRestricted'),'restricted contact state must be visible in the UI');
