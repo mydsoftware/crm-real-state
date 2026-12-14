@@ -57,6 +57,13 @@ try {
             $stmt = db()->prepare('DELETE FROM crm_records WHERE record_type=?');
             $stmt->execute([$type]);
         } else {
+            $ownerStmt = db()->prepare('SELECT created_by FROM crm_records WHERE record_type=? AND record_id=? LIMIT 1');
+            $ownerStmt->execute([$type,$id]);
+            $ownerId = $ownerStmt->fetchColumn();
+            if ($ownerId === false) respond(['success'=>false,'error'=>'رکورد پیدا نشد.'],404);
+            if (($_SESSION['user']['role'] ?? '') !== 'admin' && (int)$ownerId !== (int)$_SESSION['user']['id']) {
+                respond(['success'=>false,'error'=>'حذف این رکورد فقط برای ثبت‌کننده یا مدیر مجاز است.'],403);
+            }
             $stmt = db()->prepare('DELETE FROM crm_records WHERE record_type=? AND record_id=?');
             $stmt->execute([$type,$id]);
         }
