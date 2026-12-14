@@ -21,3 +21,7 @@ assert.ok(app.includes('renderBlob(1600,0.65)') && app.includes('renderBlob(400,
 assert.ok(app.includes('blobToDataURL') && app.includes('dataUrlToOptimizedImage'));
 assert.ok(sw.includes("pathname.includes('/api/')"));
 console.log('Hosted CRM security and migration checks passed');
+
+assert.ok(app.includes('imageSrc(p.images[0],true)'),'property cards should use the lightweight thumbnail');
+assert.ok(app.includes('setInterval(') && app.includes('},20000)'),'shared data should refresh periodically');
+assert.ok(app.includes('esc(item.src)'),'image preview URLs must be escaped');
