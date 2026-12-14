@@ -31,3 +31,5 @@ assert.ok(app.includes('p.contactRestricted') && app.includes('l.contactRestrict
 
 assert.ok(records.includes('حذف این رکورد فقط برای ثبت‌کننده یا مدیر مجاز است.'),'only record creator or admin may delete');
 assert.ok(app.includes("p.contactRestricted?'':'<button data-delete") && app.includes("l.contactRestricted?'':'<button data-delete"),'delete controls must be hidden for records owned by others');
+
+assert.ok(app.includes("remoteMode&&currentUser?.role!=='admin'?'':'<label class=\"secondary wide\">بازیابی پشتیبان"),'only admins should import shared backups');
