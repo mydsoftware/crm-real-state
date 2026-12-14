@@ -54,9 +54,12 @@ try {
             throw $e;
         }
         if ((int)($_SESSION['user']['id'] ?? 0) === $id) {
-            $_SESSION['user']['first_name'] = $firstName;
-            $_SESSION['user']['last_name'] = $lastName;
-            $_SESSION['user']['role'] = $role;
+            if ($active !== 1) { $_SESSION = []; session_destroy(); }
+            else {
+                $_SESSION['user']['first_name'] = $firstName;
+                $_SESSION['user']['last_name'] = $lastName;
+                $_SESSION['user']['role'] = $role;
+            }
         }
         respond(['success'=>true,'user'=>['id'=>$id,'first_name'=>$firstName,'last_name'=>$lastName,'role'=>$role,'is_active'=>$active]]);
     }
