@@ -12,7 +12,7 @@ try {
         $password = (string)($input['password'] ?? '');
         if (!preg_match('/^[a-zA-Z0-9_.-]{4,40}$/', $username)) respond(['success'=>false,'error'=>'نام کاربری باید ۴ تا ۴۰ نویسه انگلیسی باشد.'], 422);
         if (strlen($password) < 10) respond(['success'=>false,'error'=>'رمز عبور مدیر باید حداقل ۱۰ نویسه باشد.'], 422);
-        $stmt = db()->prepare('INSERT INTO users (username,first_name,last_name,password_hash,role,is_active) VALUES (?,?,?,?,'admin',1)');
+        $stmt = db()->prepare("INSERT INTO users (username,first_name,last_name,password_hash,role,is_active) VALUES (?,?,?,?,'admin',1)");
         $stmt->execute([$username,'','',password_hash($password,PASSWORD_DEFAULT)]);
         session_regenerate_id(true);
         $_SESSION['user'] = ['id'=>(int)db()->lastInsertId(),'username'=>$username,'first_name'=>'','last_name'=>'','role'=>'admin'];
