@@ -16,5 +16,10 @@ jobs:
         run: node --check app.js
       - name: Run smoke tests
         run: node tests/smoke.mjs
-      - name: Required PWA files
-        run: test -s index.html && test -s styles.css && test -s app.js && test -s sw.js && test -s manifest.json
+      - name: PHP syntax check
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y php-cli
+          for file in api/*.php; do php -l "$file"; done
+      - name: Required application files
+        run: test -s index.html && test -s styles.css && test -s app.js && test -s sw.js && test -s manifest.json && test -s api/schema.sql
