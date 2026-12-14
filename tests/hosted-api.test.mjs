@@ -33,3 +33,5 @@ assert.ok(records.includes('حذف این رکورد فقط برای ثبت‌ک
 assert.ok(app.includes("p.contactRestricted?'':'<button data-delete") && app.includes("l.contactRestricted?'':'<button data-delete"),'delete controls must be hidden for records owned by others');
 
 assert.ok(app.includes("remoteMode&&currentUser?.role!=='admin'?'':'<label class=\"secondary wide\">بازیابی پشتیبان"),'only admins should import shared backups');
+
+assert.ok(app.includes("v.contactRestricted?'<label>آدرس دقیق<input disabled"),'exact address must be hidden from other agents');
