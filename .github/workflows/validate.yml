@@ -16,6 +16,8 @@ jobs:
         run: node --check app.js
       - name: Run smoke tests
         run: node tests/smoke.mjs
+      - name: Hosted API and migration tests
+        run: node tests/hosted-api.test.mjs
       - name: PHP syntax check
         run: |
           sudo apt-get update
