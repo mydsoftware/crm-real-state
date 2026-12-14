@@ -28,3 +28,6 @@ assert.ok(app.includes('esc(item.src)'),'image preview URLs must be escaped');
 
 assert.ok(records.includes('contactRestricted') && records.includes('privateFields'),'private contacts must be redacted and preserved on edits');
 assert.ok(app.includes('p.contactRestricted') && app.includes('l.contactRestricted'),'restricted contact state must be visible in the UI');
+
+assert.ok(records.includes('حذف این رکورد فقط برای ثبت‌کننده یا مدیر مجاز است.'),'only record creator or admin may delete');
+assert.ok(app.includes("p.contactRestricted?'':'<button data-delete") && app.includes("l.contactRestricted?'':'<button data-delete"),'delete controls must be hidden for records owned by others');
