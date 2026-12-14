@@ -11,3 +11,13 @@ const html=readFileSync('index.html','utf8');
 assert.ok(html.includes('dir="rtl"'));
 assert.ok(html.includes('manifest.json'));
 console.log('CRM smoke checks passed');
+
+const phpFiles=['api/bootstrap.php','api/common.php','api/auth.php','api/records.php','api/users.php','api/upload.php','api/config.example.php','api/schema.sql'];
+for (const f of phpFiles) assert.ok(existsSync(f), 'missing hosted backend file: '+f);
+const backend=readFileSync('api/upload.php','utf8');
+assert.ok(backend.includes('image/webp'),'uploads must accept WebP only');
+assert.ok(backend.includes('1600')&&backend.includes('400'),'main and thumbnail image bounds must be validated');
+const appText=readFileSync('app.js','utf8');
+for (const token of ['compressImageFile','image/webp','remoteMode','auth.php','records.php','upload.php','dataUrlToOptimizedImage']) assert.ok(appText.includes(token), 'missing hosted feature: '+token);
+const sw=readFileSync('sw.js','utf8');
+assert.ok(sw.includes("pathname.includes('/api/')"),'API responses must never be cached by the service worker');
