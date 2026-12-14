@@ -7,13 +7,14 @@ try {
     if ($method === 'GET') {
         $type = (string)($_GET['type'] ?? '');
         if (!valid_type($type)) respond(['success'=>false,'error'=>'نوع اطلاعات نامعتبر است.'], 422);
-        $stmt = db()->prepare('SELECT payload,created_by FROM crm_records WHERE record_type=? ORDER BY updated_at ASC');
+        $stmt = db()->prepare("SELECT r.payload,r.created_by,COALESCE(NULLIF(CONCAT_WS(' ',NULLIF(u.first_name,''),NULLIF(u.last_name,'')),''),u.username,'') AS creator_name FROM crm_records r LEFT JOIN users u ON u.id=r.created_by WHERE r.record_type=? ORDER BY r.updated_at ASC");
         $stmt->execute([$type]);
         $rows = [];
         while ($row = $stmt->fetch()) {
             $decoded = json_decode($row['payload'], true);
             if (is_array($decoded)) {
                 $ownerId = (int)($row['created_by'] ?? 0);
+                if ($type === 'activities') $decoded['creatorName'] = (string)($row['creator_name'] ?? '');
                 if (($_SESSION['user']['role'] ?? '') !== 'admin' && $ownerId !== (int)$_SESSION['user']['id']) {
                     if ($type === 'properties') { unset($decoded['owner'],$decoded['ownerPhone'],$decoded['address']); }
                     if ($type === 'leads') unset($decoded['phone']);
