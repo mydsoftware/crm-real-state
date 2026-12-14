@@ -10,5 +10,5 @@ return [
     'db_user' => 'YOUR_DATABASE_USER',
     'db_pass' => 'YOUR_DATABASE_PASSWORD',
     'upload_dir' => dirname(__DIR__) . '/uploads',
-    'upload_url' => '../uploads',
+    'upload_url' => 'uploads',
 ];
