@@ -44,6 +44,7 @@ async function clear(t){if(remoteMode){await apiCall('records.php?type='+encodeU
 function imageSrc(image,thumb=false){if(!image)return '';if(typeof image==='string')return image;return thumb?(image.thumb||image.url||''):(image.url||image.thumb||'')}
 async function compressImageFile(file){const converted=await convertImageFile(file);if(!converted.type.startsWith('image/'))throw new Error('فایل تصویری معتبر نیست.');const bitmap=await createImageBitmap(converted);const renderBlob=async(maxSide,quality)=>{const scale=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height));const w=Math.max(1,Math.round(bitmap.width*scale)),h=Math.max(1,Math.round(bitmap.height*scale));const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;canvas.getContext('2d',{alpha:false}).drawImage(bitmap,0,0,w,h);const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('مرورگر تبدیل WebP را پشتیبانی نمی‌کند.')),'image/webp',quality));canvas.width=0;canvas.height=0;return blob};try{const main=await renderBlob(1600,0.65),thumbnail=await renderBlob(400,0.55),base=(file.name||'property').split('.').slice(0,-1).join('.')||'property';return {file:new File([main],base+'.webp',{type:'image/webp'}),thumbnail:new File([thumbnail],base+'-thumb.webp',{type:'image/webp'})}}finally{bitmap.close?.()}}
 async function uploadImage(entry){const data=new FormData();data.append('image',entry.file);data.append('thumbnail',entry.thumbnail);const result=await apiCall('upload.php',{method:'POST',body:data});if(result.duplicate)notify('این تصویر قبلاً بارگذاری شده بود؛ نسخه تکراری ذخیره نشد.');return result.image}
+async function sha256Blob(blob){if(!window.crypto?.subtle?.digest)return '';const digest=await window.crypto.subtle.digest('SHA-256',await blob.arrayBuffer());return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function dataUrlToOptimizedImage(dataUrl,name='backup-image'){const response=await fetch(dataUrl),blob=await response.blob();return compressImageFile(new File([blob],name,{type:blob.type||'image/jpeg'}))}
 function renderAuth(initialized){const setup=!initialized;$('#app').innerHTML='<main class="auth-wrap"><section class="auth-card"><h1>۲۴ ملک</h1><p>'+(setup?'ساخت حساب مدیر اصلی':'ورود به CRM مشترک')+'</p>'+(setup?'<p class="muted">این حساب مدیر کل سامانه خواهد بود. رمز عبور قوی انتخاب کنید.</p>':'')+'<form id="auth-form" data-action="'+(setup?'setup':'login')+'"><label>نام کاربری<input name="username" required minlength="4" autocomplete="username" placeholder="مثلاً admin24"></label><label>رمز عبور<input name="password" type="password" required minlength="10" autocomplete="'+(setup?'new-password':'current-password')+'" placeholder="حداقل ۱۰ نویسه"></label><button class="primary wide" type="submit">'+(setup?'ساخت مدیر و ورود':'ورود امن')+'</button></form></section></main>'}
 function renderSetupRequired(message){$('#app').innerHTML='<main class="auth-wrap"><section class="auth-card"><h2>راه‌اندازی هاست ۲۴ ملک</h2><p>'+esc(message)+'</p><ol><li>در هاست، دیتابیس MySQL بسازید.</li><li>فایل api/schema.sql را در phpMyAdmin اجرا کنید.</li><li>api/config.example.php را به api/config.php کپی و مشخصات MySQL را وارد کنید.</li><li>صفحه را دوباره بارگذاری کنید.</li></ol></section></main>'}
@@ -86,13 +87,13 @@ const files=[...imageInput.files];
 if(!files.length)return;
 notify('در حال آماده‌سازی '+fmt(files.length)+' تصویر...');
 let added=0,failed=[];const known=new Set();
-for(const source of imageDraft.existing){try{const response=await fetch(imageSrc(source));if(response.ok){const bytes=await response.arrayBuffer();const digest=await crypto.subtle.digest('SHA-256',bytes);known.add([...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join(''))}}catch(_){}}
-for(const entry of imageDraft.added){const digest=await crypto.subtle.digest('SHA-256',await entry.file.arrayBuffer());known.add([...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join(''))}
+for(const source of imageDraft.existing){try{const response=await fetch(imageSrc(source));if(response.ok){const hash=await sha256Blob(await response.blob());if(hash)known.add(hash)}}catch(_){}}
+for(const entry of imageDraft.added){const hash=await sha256Blob(entry.file);if(hash)known.add(hash)}
 for(const file of files){
 try{
 const optimized=await compressImageFile(file);
-const digest=await crypto.subtle.digest('SHA-256',await optimized.file.arrayBuffer());const hash=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('');
-if(known.has(hash)){failed.push((file.name||'تصویر')+': تصویر تکراری است');continue;}known.add(hash);
+const hash=await sha256Blob(optimized.file);
+if(hash&&known.has(hash)){failed.push((file.name||'تصویر')+': تصویر تکراری است');continue;}if(hash)known.add(hash);
 imageDraft.added.push(optimized);
 added++;
 drawImageDraft();
