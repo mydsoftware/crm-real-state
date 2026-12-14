@@ -25,6 +25,7 @@ function image_dhash(string $path): ?string {
         }
     }
     imagedestroy($small);
+    if (substr_count($bits,'1') < 4 || substr_count($bits,'1') > 60) return null;
     $hex = '';
     for ($i=0;$i<64;$i+=4) $hex .= dechex(bindec(substr($bits,$i,4)));
     return $hex;
